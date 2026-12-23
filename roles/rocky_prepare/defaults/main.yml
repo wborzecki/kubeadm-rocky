@@ -1,0 +1,2 @@
+---
+sudo_user: "{{ ansible_user }}" # noqa: var-naming[no-role-prefix]

@@ -1,0 +1,9 @@
+---
+- name: Prepare fresh rocky baremetal installation for kubeadm k8s
+  hosts: k8s
+  become: true
+
+  gather_facts: true
+
+  roles:
+    - role: rocky_prepare
