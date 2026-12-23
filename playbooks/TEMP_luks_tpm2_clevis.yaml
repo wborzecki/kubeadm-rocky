@@ -1,6 +1,0 @@
-# TODO:
-# sudo dnf install clevis clevis-luks clevis-dracut clevis-pin-tpm2 tpm2-tools
-# sudo clevis luks bind -d /dev/nvme0n1p3 tpm2 '{"pcr_bank":"sha256","pcr_ids":"7"}'
-# verify 
-# sudo clevis luks list -d /dev/nvme0n1p3
-# sudo dracut -fv --regenerate-all
