@@ -1,0 +1,17 @@
+---
+- name: Disable active swap
+  ansible.builtin.command: swapoff -a
+  when: ansible_facts['swaptotal_mb'] > 0
+  changed_when: true
+
+- name: Comment out swap entries in /etc/fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([ \t]*[^#\s]\S*[ \t]+\S+[ \t]+swap[ \t].*)$'
+    replace: '# \1'
+    backup: true
+
+- name: Mask swap.target so systemd doesn't re-enable swap
+  ansible.builtin.systemd_service:
+    name: swap.target
+    masked: true

@@ -1,0 +1,16 @@
+- name: Ensure /etc/sudoers.d exists
+  ansible.builtin.file:
+    path: /etc/sudoers.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Grant passwordless sudo to {{ sudo_user }}
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ sudo_user }}"
+    content: "{{ sudo_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"

@@ -1,0 +1,9 @@
+---
+- name: Set SSH PasswordAuthentication to no
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^\s*#?\s*PasswordAuthentication\b'
+    line: "PasswordAuthentication no"
+    backup: true
+    validate: "sshd -t -f %s"
+  notify: Restart ssh service

@@ -1,49 +1,9 @@
 ---
-- name: Disable active swap
-  ansible.builtin.command: swapoff -a
-  when: ansible_facts['swaptotal_mb'] > 0
-  changed_when: true
+- name: Configure swap settings
+  ansible.builtin.import_tasks: swap.yml
 
-- name: Comment out swap entries in /etc/fstab
-  ansible.builtin.replace:
-    path: /etc/fstab
-    regexp: '^([ \t]*[^#\s]\S*[ \t]+\S+[ \t]+swap[ \t].*)$'
-    replace: '# \1'
-    backup: true
+- name: Configure sudoers
+  ansible.builtin.import_tasks: sudoers.yml
 
-- name: Mask swap.target so systemd doesn't re-enable swap
-  ansible.builtin.systemd_service:
-    name: swap.target
-    masked: true
-
-- name: Ensure /etc/sudoers.d exists
-  ansible.builtin.file:
-    path: /etc/sudoers.d
-    state: directory
-    owner: root
-    group: root
-    mode: "0750"
-
-- name: Grant passwordless sudo to {{ sudo_user }}
-  ansible.builtin.copy:
-    dest: "/etc/sudoers.d/{{ sudo_user }}"
-    content: "{{ sudo_user }} ALL=(ALL) NOPASSWD: ALL\n"
-    owner: root
-    group: root
-    mode: "0440"
-    validate: "visudo -cf %s"
-
-- name: Set SSH PasswordAuthentication to no
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: '^\s*#?\s*PasswordAuthentication\b'
-    line: "PasswordAuthentication no"
-    backup: true
-    validate: "sshd -t -f %s"
-  notify: Restart ssh service
-
-- name: Restart SSH service
-  ansible.builtin.service:
-    name: sshd
-    state: restarted
-  notify: Restart ssh service
+- name: Configure SSH daemon
+  ansible.builtin.import_tasks: ssh.yml
