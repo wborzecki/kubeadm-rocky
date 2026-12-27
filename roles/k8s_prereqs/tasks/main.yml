@@ -10,3 +10,6 @@
 
 - name: Configure firewalld (DISABLE)
   ansible.builtin.import_tasks: firewalld.yml
+
+- name: Ensure chronyd is enabled and running
+  ansible.builtin.import_tasks: chronyd.yml
