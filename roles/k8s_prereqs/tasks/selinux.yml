@@ -1,0 +1,12 @@
+---
+- name: Set SELinux to permissive # noqa: var-naming[no-role-prefix]
+  ansible.posix.selinux:
+    policy: targeted
+    state: permissive
+  register: selinux_result
+
+- name: Persist SELinux permissive in config
+  ansible.builtin.lineinfile:
+    path: /etc/selinux/config
+    regexp: '^SELINUX='
+    line: 'SELINUX=permissive'

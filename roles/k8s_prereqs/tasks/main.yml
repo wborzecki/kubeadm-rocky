@@ -4,3 +4,9 @@
 
 - name: Load necessary kernel modules and set params
   ansible.builtin.import_tasks: kernel_sysctl.yml
+
+- name: SELinux to permissive
+  ansible.builtin.import_tasks: selinux.yml
+
+- name: Configure firewalld (DISABLE)
+  ansible.builtin.import_tasks: firewalld.yml

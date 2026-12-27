@@ -1,0 +1,24 @@
+---
+### notes in case I decide to open ports instead of disabling firewalld
+# control plane:
+# 6443/tcp (API Server), 2379-2380/tcp (etcd),
+# 10257/tcp (kube-controller-manager), 10259/tcp (kube-scheduler)
+
+# worker:
+# 10250/tcp (Kubelet API), 10256 (kube-proxy health/metrics),
+# 30000-32767 (NodePort services)
+
+# CNI related:
+# cilium stuff
+
+- name: Gather package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Stop, disable, and mask firewalld if installed
+  ansible.builtin.systemd_service:
+    name: firewalld
+    state: stopped
+    enabled: false
+    masked: true
+  when: "'firewalld' in ansible_facts.packages"
