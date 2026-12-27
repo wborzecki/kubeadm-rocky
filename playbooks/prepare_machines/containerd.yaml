@@ -2,6 +2,10 @@
   hosts: k8s
   become: true
 
+  vars:
+    containerd_major_version: "2"
+    containerd_pause_image: "registry.k8s.io/pause:3.10"
+
   tasks:
     - name: Add Docker CE repo (ships containerd.io)
       ansible.builtin.get_url:
@@ -20,12 +24,66 @@
         state: directory
         mode: "0755"
 
-    - name: Generate default containerd config
-      ansible.builtin.command: containerd config default
-      register: containerd_default
-      changed_when: false
+    - name: Check if /etc/containerd/config.toml already exists
+      ansible.builtin.stat:
+        path: /etc/containerd/config.toml
+      register: containerd_config_stat
 
-    # TODO:
+    - name: Generate default containerd config.toml
+      ansible.builtin.shell:
+        cmd: containerd config default > /etc/containerd/config.toml
+      args:
+        creates: /etc/containerd/config.toml
+      when: not containerd_config_stat.stat.exists
+      notify: Restart containerd
+
+    - name: Ensure /etc/containerd/config.toml has explicit permissions
+      ansible.builtin.file:
+        path: /etc/containerd/config.toml
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable SystemdCgroup for containerd 1.x
+      community.general.ini_file:
+        path: /etc/containerd/config.toml
+        section: plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options
+        option: SystemdCgroup
+        value: "true"
+        no_extra_spaces: true
+        mode: "0644"
+      when: containerd_major_version == "1"
+      notify: Restart containerd
+
+    - name: Enable SystemdCgroup for containerd 2.x
+      community.general.ini_file:
+        path: /etc/containerd/config.toml
+        section: plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options
+        option: SystemdCgroup
+        value: "true"
+        no_extra_spaces: true
+        mode: "0644"
+      when: containerd_major_version == "2"
+      notify: Restart containerd
+
+    - name: Pin sandbox pause image for containerd 2.x (config v3)
+      community.general.ini_file:
+        path: /etc/containerd/config.toml
+        section: plugins.'io.containerd.cri.v1.images'.pinned_images
+        option: sandbox
+        value: "'{{ containerd_pause_image }}'"
+        no_extra_spaces: true
+        mode: "0644"
+      when: containerd_major_version == "2"
+      notify: Restart containerd
+
+    - name: Ensure CRI plugin is not disabled in containerd config
+      ansible.builtin.replace:
+        path: /etc/containerd/config.toml
+        regexp: '(["\x27])cri\1,?\s*'
+        replace: ""
+        mode: "0644"
+      notify: Restart containerd
 
     - name: Enable containerd
       ansible.builtin.systemd_service:
