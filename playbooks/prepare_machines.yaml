@@ -5,3 +5,6 @@
 # disable swap, passwordless sudo, ssh passwordauthentication to no
 - name: Hardening machines
   ansible.builtin.import_playbook: ./prepare_machines/hardening.yaml
+
+- name: Load necessary kernel modules and set params
+  ansible.builtin.import_playbook: ./prepare_machines/kernel_sysctl.yaml
