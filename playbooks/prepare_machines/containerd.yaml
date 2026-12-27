@@ -1,0 +1,40 @@
+- name: Install and configure containerd
+  hosts: k8s
+  become: true
+
+  tasks:
+    - name: Add Docker CE repo (ships containerd.io)
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/rocky/docker-ce.repo
+        dest: /etc/yum.repos.d/docker-ce.repo
+        mode: "0644"
+
+    - name: Install containerd
+      ansible.builtin.dnf:
+        name: containerd.io
+        state: present
+
+    - name: Ensure /etc/containerd exists
+      ansible.builtin.file:
+        path: /etc/containerd
+        state: directory
+        mode: "0755"
+
+    - name: Generate default containerd config
+      ansible.builtin.command: containerd config default
+      register: containerd_default
+      changed_when: false
+
+    # TODO:
+
+    - name: Enable containerd
+      ansible.builtin.systemd_service:
+        name: containerd
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart containerd
+      ansible.builtin.systemd_service:
+        name: containerd
+        state: restarted

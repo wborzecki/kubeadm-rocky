@@ -1,0 +1,8 @@
+- name: Install and configure containerd
+  hosts: k8s
+  become: true
+
+  tasks:
+    - name: Placeholder task
+      ansible.builtin.debug:
+        msg: "TODO: implement role logic"

@@ -8,3 +8,9 @@
 
 - name: K8S prerequisites
   ansible.builtin.import_playbook: ./prepare_machines/prereqs.yaml
+
+- name: Install containerd CRI (Container Runtime Interface)
+  ansible.builtin.import_playbook: ./prepare_machines/containerd.yaml
+
+- name: Deploy K8S with kubeadm
+  ansible.builtin.import_playbook: ./prepare_machines/kubeadm_k8s.yaml
