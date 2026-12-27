@@ -7,4 +7,4 @@
   ansible.builtin.import_playbook: ./prepare_machines/hardening.yaml
 
 - name: K8S prerequisites
-  ansible.builtin.import_playbook: ./prepare_machines/k8s_prereqs.yaml
+  ansible.builtin.import_playbook: ./prepare_machines/prereqs.yaml
