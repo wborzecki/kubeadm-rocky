@@ -1,0 +1,67 @@
+---
+- name: TPM2 auto-unlock for LUKS with Clevis
+  hosts: all
+  become: true
+  force_handlers: true
+
+  vars:
+    luks_device: /dev/nvme0n1p3
+    tpm2_config: '{"pcr_bank":"sha256","pcr_ids":"7"}'
+
+  vars_prompt:
+    - name: luks_passphrase
+      prompt: Existing LUKS passphrase
+      private: true
+
+  tasks:
+    - name: Install Clevis and TPM2 packages
+      ansible.builtin.dnf:
+        name:
+          - clevis
+          - clevis-luks
+          - clevis-dracut
+          - clevis-pin-tpm2
+          - tpm2-tools
+        state: present
+      notify: Regenerate initramfs
+
+    - name: List existing Clevis bindings
+      ansible.builtin.command: clevis luks list -d {{ luks_device }}
+      register: clevis_before
+      changed_when: false
+      check_mode: false
+
+    - name: Bind LUKS device to TPM2 # noqa: no-changed-when
+      ansible.builtin.command:
+        argv:
+          - clevis
+          - luks
+          - bind
+          - -k
+          - "-"
+          - -d
+          - "{{ luks_device }}"
+          - tpm2
+          - "{{ tpm2_config | to_json if tpm2_config is mapping else tpm2_config }}"
+        stdin: "{{ luks_passphrase }}"
+        stdin_add_newline: false
+      when: "'tpm2' not in clevis_before.stdout"
+      no_log: true
+      notify: Regenerate initramfs
+
+    - name: Read bindings for verification
+      ansible.builtin.command: clevis luks list -d {{ luks_device }}
+      register: clevis_after
+      changed_when: false
+
+    - name: Verify TPM2 binding exists
+      ansible.builtin.assert:
+        that: "'tpm2' in clevis_after.stdout"
+        success_msg: "{{ clevis_after.stdout }}"
+        fail_msg: "No TPM2 binding found on {{ luks_device }}"
+      when: not ansible_check_mode
+
+  handlers:
+    - name: Regenerate initramfs
+      ansible.builtin.command: dracut -fv --regenerate-all
+      changed_when: true
