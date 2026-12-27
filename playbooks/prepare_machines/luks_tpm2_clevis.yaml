@@ -1,6 +1,6 @@
 ---
 - name: TPM2 auto-unlock for LUKS with Clevis
-  hosts: all
+  hosts: k8s
   become: true
   force_handlers: true
 
