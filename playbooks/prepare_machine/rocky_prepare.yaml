@@ -1,4 +1,5 @@
 ---
+# disable swap, passwordless sudo, ssh passwordauthentication to no
 - name: Prepare fresh rocky baremetal installation for kubeadm k8s
   hosts: k8s
   become: true
