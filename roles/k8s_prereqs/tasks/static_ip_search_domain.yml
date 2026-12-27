@@ -1,0 +1,20 @@
+- name: Detect active Ethernet connection profile and interface # noqa: var-naming[no-role-prefix]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    nmcli -t -f NAME,DEVICE,TYPE,STATE connection show --active \
+      | awk -F: '$3 ~ /ethernet/ && $4 == "activated" {print $1 ":" $2; exit}'
+  register: nm_active
+  changed_when: false
+
+- name: Set static IPv4 and DNS via community.general.nmcli
+  community.general.nmcli:
+    conn_name: "{{ nm_active.stdout.split(':')[0] }}"
+    ifname: "{{ nm_active.stdout.split(':')[1] }}"
+    type: ethernet
+    state: present
+    autoconnect: true
+    ip4:
+      - "{{ ansible_host }}/{{ net_prefix }}"
+    gw4: "{{ net_gateway }}"
+    dns4: "{{ net_dns }}"
+    dns4_search: []
