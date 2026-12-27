@@ -1,0 +1,9 @@
+---
+- name: Configure Rocky Linux bare-metal prerequisites for kubeadm
+  hosts: k8s
+  become: true
+
+  gather_facts: true
+
+  roles:
+    - role: k8s_prereqs

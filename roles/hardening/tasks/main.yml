@@ -1,7 +1,4 @@
 ---
-- name: Configure swap settings
-  ansible.builtin.import_tasks: swap.yml
-
 - name: Configure sudoers
   ansible.builtin.import_tasks: sudoers.yml
 

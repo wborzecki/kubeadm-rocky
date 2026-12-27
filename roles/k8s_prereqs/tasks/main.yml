@@ -1,0 +1,6 @@
+---
+- name: Disable swap
+  ansible.builtin.import_tasks: swap.yml
+
+- name: Load necessary kernel modules and set params
+  ansible.builtin.import_tasks: kernel_sysctl.yml

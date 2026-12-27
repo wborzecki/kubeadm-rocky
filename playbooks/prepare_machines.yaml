@@ -2,9 +2,9 @@
 - name: TPM2 auto-unlock for LUKS with Clevis
   ansible.builtin.import_playbook: ./prepare_machines/luks_tpm2_clevis.yaml
 
-# disable swap, passwordless sudo, ssh passwordauthentication to no
+# passwordless sudo, ssh passwordauthentication to no
 - name: Hardening machines
   ansible.builtin.import_playbook: ./prepare_machines/hardening.yaml
 
-- name: Load necessary kernel modules and set params
-  ansible.builtin.import_playbook: ./prepare_machines/kernel_sysctl.yaml
+- name: K8S prerequisites
+  ansible.builtin.import_playbook: ./prepare_machines/k8s_prereqs.yaml
