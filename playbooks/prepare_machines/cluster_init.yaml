@@ -111,6 +111,9 @@
         create_namespace: false
         kubeconfig: "{{ local_kubeconfig_path }}"
         values:
+          kubeProxyReplacement: true
+          k8sServiceHost: "{{ kube_vip_address }}"
+          k8sServicePort: "{{ kube_apiserver_port | default(6443) | int }}"
           ipam:
             operator:
               clusterPoolIPv4PodCIDRList:
