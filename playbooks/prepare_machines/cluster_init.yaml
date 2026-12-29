@@ -32,7 +32,7 @@
 
     - name: Run kubeadm init
       ansible.builtin.command: >
-        kubeadm init --config /etc/kubernetes/kubeadm-config.yaml --upload-certs
+        kubeadm init --config /etc/kubernetes/kubeadm-config.yaml --upload-certs --skip-phases=addon/kube-proxy
       args:
         creates: /etc/kubernetes/admin.conf
 
@@ -65,22 +65,58 @@
       args:
         creates: /etc/kubernetes/admin.conf
 
-# - name: Deploy Cilium
-#   hosts: cp_init
-#   become: true
-#   tasks:
-#     - name: Install Cilium via Helm
-#       kubernetes.core.helm:
-#         name: cilium
-#         chart_ref: cilium/cilium
-#         release_namespace: kube-system
-#         chart_version: "{{ cilium_version }}"
-#         kubeconfig: /etc/kubernetes/admin.conf
-#         values:
-#           ipam:
-#             operator:
-#               clusterPoolIPv4PodCIDRList:
-#                 - "{{ pod_network_cidr }}"
+- name: Export kubeconfig to local admin workstation
+  hosts: cp_init
+  become: true
+  vars:
+    local_kubeconfig_dir: "{{ lookup('env', 'HOME') }}/.kube"
+    # local_kubeconfig_path: "{{ local_kubeconfig_dir }}/config-sodosopa"
+    local_kubeconfig_path: "{{ local_kubeconfig_dir }}/config"
+  tasks:
+    - name: Ensure local ~/.kube directory exists
+      ansible.builtin.file:
+        path: "{{ local_kubeconfig_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Fetch admin.conf from first control plane
+      ansible.builtin.fetch:
+        src: /etc/kubernetes/admin.conf
+        dest: "{{ local_kubeconfig_path }}"
+        flat: true
+      delegate_to: "{{ inventory_hostname }}"
+
+    - name: Restrict local kubeconfig permissions
+      ansible.builtin.file:
+        path: "{{ local_kubeconfig_path }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+- name: Deploy Cilium
+  hosts: cp_init
+  # become: true
+  gather_facts: false
+  vars:
+    local_kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
+  tasks:
+    - name: Install Cilium via Helm
+      kubernetes.core.helm:
+        name: cilium
+        chart_ref: oci://quay.io/cilium/charts/cilium
+        chart_version: "{{ cilium_version }}"
+        release_namespace: kube-system
+        create_namespace: false
+        kubeconfig: "{{ local_kubeconfig_path }}"
+        values:
+          ipam:
+            operator:
+              clusterPoolIPv4PodCIDRList:
+                - "{{ pod_network_cidr }}"
+      delegate_to: localhost
+      become: false
 
 - name: Allow scheduling pods on designated control-plane nodes
   hosts: cp_workers
