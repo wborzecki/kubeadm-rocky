@@ -1,0 +1,7 @@
+---
+- name: TPM2 auto-unlock for LUKS with Clevis
+  ansible.builtin.import_playbook: ./node_prep/luks_tpm2_clevis.yaml
+
+# passwordless sudo, ssh passwordauthentication to no
+- name: Hardening machines
+  ansible.builtin.import_playbook: ./node_prep/hardening.yaml
