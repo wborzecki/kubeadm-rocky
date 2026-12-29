@@ -1,5 +1,6 @@
 - name: Stage kube-vip static pod on all control planes
   hosts: cp
+  become: true
   tasks:
     - name: Ensure manifests directory exists
       ansible.builtin.file:
@@ -15,7 +16,20 @@
 
 - name: Initialize first control plane
   hosts: cp_init
+  become: true
   tasks:
+    - name: Ensure /etc/kubernetes exists
+      ansible.builtin.file:
+        path: /etc/kubernetes
+        state: directory
+        mode: "0755"
+
+    - name: Render kubeadm config
+      ansible.builtin.template:
+        src: templates/kubeadm-config.yaml.j2
+        dest: /etc/kubernetes/kubeadm-config.yaml
+        mode: "0644"
+
     - name: Run kubeadm init
       ansible.builtin.command: >
         kubeadm init --config /etc/kubernetes/kubeadm-config.yaml --upload-certs
@@ -26,13 +40,13 @@
       ansible.builtin.command: kubeadm init phase upload-certs --upload-certs
       register: cert_key_out
       changed_when: false
-      no_log: true
+      # no_log: true
 
     - name: Get join command
       ansible.builtin.command: kubeadm token create --print-join-command
       register: join_cmd_out
       changed_when: false
-      no_log: true
+      # no_log: true
 
     - name: Save join facts
       ansible.builtin.set_fact:
@@ -43,6 +57,8 @@
 
 - name: Join remaining control planes
   hosts: cp_join
+  serial: 1
+  become: true
   tasks:
     - name: Join as control plane
       ansible.builtin.command: "{{ hostvars['localhost'].cp_join_cmd }}"
@@ -51,6 +67,7 @@
 
 - name: Deploy Cilium and untaint control planes
   hosts: cp_init
+  become: true
   tasks:
     - name: Install Cilium via Helm
       kubernetes.core.helm:
@@ -65,19 +82,10 @@
               clusterPoolIPv4PodCIDRList:
                 - "{{ pod_network_cidr }}"
 
-    # - name: Allow scheduling pods on all control-plane nodes
-    #   ansible.builtin.command: kubectl taint nodes --all node-role.kubernetes.io/control-plane-
-    #   environment:
-    #     KUBECONFIG: /etc/kubernetes/admin.conf
-    #   register: taint_res
-    #   failed_when:
-    #     - taint_res.rc != 0
-    #     - "'not found' not in taint_res.stderr"
-    #   changed_when: "'untainted' in taint_res.stdout"
-
 - name: Allow scheduling pods on designated control-plane nodes
   hosts: cp_workers
   gather_facts: false
+  become: true
   tasks:
     - name: Untaint control-plane node
       ansible.builtin.command: >
