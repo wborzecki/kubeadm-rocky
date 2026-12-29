@@ -1,1 +1,15 @@
 ---
+cluster_name: "sodosopa" # not going to be used for now
+
+k8s_minor_version: "v1.36"
+
+kube_vip_version: "v1.3.3"
+kube_vip_interface: "eno1"
+kube_vip_cidr: "32"
+kube_vip_services_enabled: "false" # cilium for lb
+
+cilium_version: "1.20.6"
+
+kube_apiserver_port: 6443
+pod_network_cidr: "10.244.0.0/16"
+service_cidr: "10.96.0.0/12"
