@@ -40,13 +40,13 @@
       ansible.builtin.command: kubeadm init phase upload-certs --upload-certs
       register: cert_key_out
       changed_when: false
-      # no_log: true
+      no_log: true
 
     - name: Get join command
       ansible.builtin.command: kubeadm token create --print-join-command
       register: join_cmd_out
       changed_when: false
-      # no_log: true
+      no_log: true
 
     - name: Save join facts
       ansible.builtin.set_fact:
@@ -65,22 +65,22 @@
       args:
         creates: /etc/kubernetes/admin.conf
 
-- name: Deploy Cilium and untaint control planes
-  hosts: cp_init
-  become: true
-  tasks:
-    - name: Install Cilium via Helm
-      kubernetes.core.helm:
-        name: cilium
-        chart_ref: cilium/cilium
-        release_namespace: kube-system
-        chart_version: "{{ cilium_version }}"
-        kubeconfig: /etc/kubernetes/admin.conf
-        values:
-          ipam:
-            operator:
-              clusterPoolIPv4PodCIDRList:
-                - "{{ pod_network_cidr }}"
+# - name: Deploy Cilium
+#   hosts: cp_init
+#   become: true
+#   tasks:
+#     - name: Install Cilium via Helm
+#       kubernetes.core.helm:
+#         name: cilium
+#         chart_ref: cilium/cilium
+#         release_namespace: kube-system
+#         chart_version: "{{ cilium_version }}"
+#         kubeconfig: /etc/kubernetes/admin.conf
+#         values:
+#           ipam:
+#             operator:
+#               clusterPoolIPv4PodCIDRList:
+#                 - "{{ pod_network_cidr }}"
 
 - name: Allow scheduling pods on designated control-plane nodes
   hosts: cp_workers
