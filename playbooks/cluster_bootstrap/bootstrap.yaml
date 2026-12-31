@@ -1,5 +1,6 @@
 - name: Stage kube-vip static pod on all control planes
   hosts: cp
+  tags: [boostrap, k8s]
   become: true
   tasks:
     - name: Ensure manifests directory exists
@@ -16,6 +17,7 @@
 
 - name: Initialize first control plane
   hosts: cp_init
+  tags: [boostrap, k8s]
   become: true
   tasks:
     - name: Ensure /etc/kubernetes exists
@@ -57,6 +59,7 @@
 
 - name: Join remaining control planes
   hosts: cp_join
+  tags: [boostrap, k8s]
   serial: 1
   become: true
   tasks:
@@ -67,6 +70,7 @@
 
 - name: Export kubeconfig to local admin workstation
   hosts: cp_init
+  tags: [boostrap, k8s]
   become: true
   vars:
     local_kubeconfig_dir: "{{ lookup('env', 'HOME') }}/.kube"
@@ -95,8 +99,27 @@
       delegate_to: localhost
       become: false
 
+- name: Allow scheduling pods on designated control-plane nodes
+  hosts: cp_workers
+  tags: [boostrap, k8s]
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Untaint control-plane node
+      ansible.builtin.command: >
+        kubectl taint nodes {{ kube_node_name | default(inventory_hostname) }} node-role.kubernetes.io/control-plane-
+      delegate_to: "{{ groups['cp_init'][0] }}"
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: taint_res
+      failed_when:
+        - taint_res.rc != 0
+        - "'not found' not in taint_res.stderr"
+      changed_when: "'untainted' in taint_res.stdout"
+
 - name: Deploy Cilium
   hosts: cp_init
+  tags: [cilium]
   # become: true
   gather_facts: false
   vars:
@@ -121,19 +144,110 @@
       delegate_to: localhost
       become: false
 
-- name: Allow scheduling pods on designated control-plane nodes
-  hosts: cp_workers
+- name: Wait for Cilium dataplane before seeding GitOps
+  hosts: cp_init
+  tags: [argocd, gitops]
   gather_facts: false
-  become: true
+  vars:
+    local_kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
   tasks:
-    - name: Untaint control-plane node
+    - name: Wait for Cilium DaemonSet rollout
       ansible.builtin.command: >
-        kubectl taint nodes {{ kube_node_name | default(inventory_hostname) }} node-role.kubernetes.io/control-plane-
-      delegate_to: "{{ groups['cp_init'][0] }}"
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-      register: taint_res
-      failed_when:
-        - taint_res.rc != 0
-        - "'not found' not in taint_res.stderr"
-      changed_when: "'untainted' in taint_res.stdout"
+        kubectl --kubeconfig {{ local_kubeconfig_path }}
+        -n kube-system rollout status ds/cilium --timeout=300s
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Wait for all nodes to report Ready
+      ansible.builtin.command: >
+        kubectl --kubeconfig {{ local_kubeconfig_path }}
+        wait --for=condition=Ready nodes --all --timeout=300s
+      delegate_to: localhost
+      changed_when: false
+
+- name: Bootstrap Argo CD
+  hosts: cp_init
+  tags: [argocd, gitops]
+  gather_facts: false
+  vars:
+    local_kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
+    argocd_namespace: argocd
+    argocd_chart_version: ""
+    argocd_repo_url: "https://github.com/wborzecki/kubeadm-rocky"
+    argocd_repo_revision: "main"
+    argocd_root_path: "gitops/bootstrap/sodosopa"
+    gitops_root_manifest: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml"
+  tasks:
+    - name: Ensure argocd namespace exists
+      kubernetes.core.k8s:
+        kubeconfig: "{{ local_kubeconfig_path }}"
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: "{{ argocd_namespace }}"
+            # labels:
+            #   pod-security.kubernetes.io/enforce: baseline
+      delegate_to: localhost
+      become: false
+
+    - name: Seed Git repository credentials secret (if private)
+      kubernetes.core.k8s:
+        kubeconfig: "{{ local_kubeconfig_path }}"
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: gitops-repo-creds
+            namespace: "{{ argocd_namespace }}"
+            labels:
+              argocd.argoproj.io/secret-type: repository
+          type: Opaque
+          stringData:
+            type: git
+            url: "{{ argocd_repo_url }}"
+            username: "{{ gitops_git_username | default('') }}"
+            password: "{{ gitops_git_token }}"
+      no_log: true
+      delegate_to: localhost
+      become: false
+      when: gitops_git_token | default('') | length > 0
+
+    - name: Install Argo CD via Helm
+      kubernetes.core.helm:
+        name: argocd
+        chart_ref: https://argoproj.github.io/argo-helm
+        chart_name: argo-cd
+        chart_version: "{{ argocd_chart_version if (argocd_chart_version | default('') | length > 0) else omit }}"
+        release_namespace: "{{ argocd_namespace }}"
+        create_namespace: false
+        kubeconfig: "{{ local_kubeconfig_path }}"
+        wait: true
+        wait_timeout: 300s
+        atomic: true
+        values:
+          global:
+            domain: "argocd.{{ cluster_domain | default('sodosopa.local') }}"
+          configs:
+            cm:
+              kustomize.buildOptions: "--enable-helm"
+          server:
+            replicas: 1
+          controller:
+            replicas: 1
+          repoServer:
+            replicas: 1
+          applicationSet:
+            replicaCount: 1
+      delegate_to: localhost
+      become: false
+
+    - name: Apply root GitOps Application
+      kubernetes.core.k8s:
+        kubeconfig: "{{ local_kubeconfig_path }}"
+        state: present
+        src: "{{ gitops_root_manifest }}"
+      delegate_to: localhost
+      become: false
