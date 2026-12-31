@@ -141,6 +141,11 @@
             operator:
               clusterPoolIPv4PodCIDRList:
                 - "{{ pod_network_cidr }}"
+          l2announcements:
+            enabled: true
+          gatewayAPI:
+            enabled: true
+            enableEnvoyProxy: true
       delegate_to: localhost
       become: false
 
