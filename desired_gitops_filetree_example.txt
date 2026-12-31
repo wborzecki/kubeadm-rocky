@@ -1,0 +1,25 @@
+gitops/
+├── bootstrap/
+│   └── root-app.yaml
+├── clusters/
+│   ├── sodosopa/
+│   │   └── apps/
+│   │       ├── 00-argocd.yaml
+│   │       ├── 01-cilium.yaml
+│   │       └── 10-workloads.yaml
+│   └── shitpatown/
+│       └── apps/
+│           ├── 00-argocd.yaml
+│           ├── 01-cilium.yaml
+│           └── 10-workloads.yaml
+├── platform/
+│   ├── argocd/
+│   │   └── values-common.yaml
+│   └── cilium/
+│       └── values-common.yaml
+└── apps/
+    └── example-app/
+        ├── base/
+        └── overlays/
+            ├── sodosopa/
+            └── shitpatown/
