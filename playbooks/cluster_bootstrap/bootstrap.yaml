@@ -172,11 +172,9 @@
   vars:
     local_kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
     argocd_namespace: argocd
-    argocd_chart_version: "10.21.2" # pin this
+    argocd_chart_version: "10.21.2"
     argocd_repo_url: "https://github.com/wborzecki/kubeadm-rocky"
-    argocd_repo_revision: "main"
-    argocd_root_path: "gitops/bootstrap/sodosopa"
-    gitops_root_template: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml.j2"
+    gitops_root_manifest: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml"
   tasks:
     - name: Install Argo CD via Helm
       kubernetes.core.helm:
@@ -188,7 +186,7 @@
         create_namespace: true
         kubeconfig: "{{ local_kubeconfig_path }}"
         wait: true
-        timeout: 5m0s
+        timeout: 10m0s
         atomic: true
         values:
           global:
@@ -225,6 +223,7 @@
       kubernetes.core.k8s:
         kubeconfig: "{{ local_kubeconfig_path }}"
         state: present
-        template: "{{ gitops_root_template }}"
+        apply: true
+        src: "{{ gitops_root_manifest }}"
       delegate_to: localhost
       become: false

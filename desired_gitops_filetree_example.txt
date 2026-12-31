@@ -1,6 +1,7 @@
 gitops/
 ├── bootstrap/
-│   └── root-app.yaml
+│   ├── sodosopa/
+│       └── root-app.yaml
 ├── clusters/
 │   ├── sodosopa/
 │   │   └── apps/
