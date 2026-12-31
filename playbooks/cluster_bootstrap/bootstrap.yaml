@@ -174,7 +174,7 @@
     argocd_namespace: argocd
     argocd_chart_version: "10.21.2"
     argocd_repo_url: "https://github.com/wborzecki/kubeadm-rocky"
-    gitops_root_manifest: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml"
+    gitops_root_manifest: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-app.yaml"
   tasks:
     - name: Install Argo CD via Helm
       kubernetes.core.helm:
@@ -219,11 +219,25 @@
       delegate_to: localhost
       become: false
 
+    # - name: Apply root GitOps Application
+    #   kubernetes.core.k8s:
+    #     kubeconfig: "{{ local_kubeconfig_path }}"
+    #     state: present
+    #     apply: true
+    #     src: "{{ gitops_root_manifest }}"
+    #   delegate_to: localhost
+    #   become: false
+
+    # nixos interpreter workaround
     - name: Apply root GitOps Application
-      kubernetes.core.k8s:
-        kubeconfig: "{{ local_kubeconfig_path }}"
-        state: present
-        apply: true
-        src: "{{ gitops_root_manifest }}"
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - apply
+          - -f
+          - "{{ gitops_root_manifest }}"
+      environment:
+        KUBECONFIG: "{{ local_kubeconfig_path }}"
       delegate_to: localhost
       become: false
+      changed_when: false
