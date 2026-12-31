@@ -172,27 +172,34 @@
   vars:
     local_kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
     argocd_namespace: argocd
-    argocd_chart_version: ""
+    argocd_chart_version: "10.21.2" # pin this
     argocd_repo_url: "https://github.com/wborzecki/kubeadm-rocky"
     argocd_repo_revision: "main"
     argocd_root_path: "gitops/bootstrap/sodosopa"
-    gitops_root_manifest: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml"
+    gitops_root_template: "{{ playbook_dir }}/../../gitops/bootstrap/sodosopa/root-application.yaml.j2"
   tasks:
-    - name: Ensure argocd namespace exists
-      kubernetes.core.k8s:
+    - name: Install Argo CD via Helm
+      kubernetes.core.helm:
+        name: argocd
+        chart_repo_url: https://argoproj.github.io/argo-helm
+        chart_ref: argo-cd
+        chart_version: "{{ argocd_chart_version | default(omit, true) }}"
+        release_namespace: "{{ argocd_namespace }}"
+        create_namespace: true
         kubeconfig: "{{ local_kubeconfig_path }}"
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: "{{ argocd_namespace }}"
-            # labels:
-            #   pod-security.kubernetes.io/enforce: baseline
+        wait: true
+        timeout: 5m0s
+        atomic: true
+        values:
+          global:
+            domain: "argocd.{{ cluster_domain | default('home.arpa') }}"
+          configs:
+            cm:
+              kustomize.buildOptions: "--enable-helm"
       delegate_to: localhost
       become: false
 
-    - name: Seed Git repository credentials secret (if private)
+    - name: Seed Git repository credentials (if private)
       kubernetes.core.k8s:
         kubeconfig: "{{ local_kubeconfig_path }}"
         state: present
@@ -204,43 +211,13 @@
             namespace: "{{ argocd_namespace }}"
             labels:
               argocd.argoproj.io/secret-type: repository
-          type: Opaque
           stringData:
             type: git
             url: "{{ argocd_repo_url }}"
-            username: "{{ gitops_git_username | default('') }}"
+            username: "{{ gitops_git_username | default('git', true) }}"
             password: "{{ gitops_git_token }}"
       no_log: true
-      delegate_to: localhost
-      become: false
       when: gitops_git_token | default('') | length > 0
-
-    - name: Install Argo CD via Helm
-      kubernetes.core.helm:
-        name: argocd
-        chart_ref: https://argoproj.github.io/argo-helm
-        chart_name: argo-cd
-        chart_version: "{{ argocd_chart_version if (argocd_chart_version | default('') | length > 0) else omit }}"
-        release_namespace: "{{ argocd_namespace }}"
-        create_namespace: false
-        kubeconfig: "{{ local_kubeconfig_path }}"
-        wait: true
-        wait_timeout: 300s
-        atomic: true
-        values:
-          global:
-            domain: "argocd.{{ cluster_domain | default('sodosopa.local') }}"
-          configs:
-            cm:
-              kustomize.buildOptions: "--enable-helm"
-          server:
-            replicas: 1
-          controller:
-            replicas: 1
-          repoServer:
-            replicas: 1
-          applicationSet:
-            replicaCount: 1
       delegate_to: localhost
       become: false
 
@@ -248,6 +225,6 @@
       kubernetes.core.k8s:
         kubeconfig: "{{ local_kubeconfig_path }}"
         state: present
-        src: "{{ gitops_root_manifest }}"
+        template: "{{ gitops_root_template }}"
       delegate_to: localhost
       become: false
